@@ -7,7 +7,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch src/dev-server.ts",
+    "dev:cli": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
@@ -18,9 +19,11 @@
   },
   "dependencies": {
     "@msr-connectors/graph-connector-core": "*",
-    "@msr-connectors/agent-api-client": "*"
+    "@msr-connectors/agent-api-client": "*",
+    "express": "^4.21.0"
   },
   "devDependencies": {
+    "@types/express": "^5.0.0",
     "@types/node": "^20.0.0"
   }
 }

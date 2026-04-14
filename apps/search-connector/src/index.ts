@@ -35,6 +35,7 @@ Commands:
   npm run schema:create    Create Graph connection and schema
   npm run schema:delete    Delete Graph connection
   npm run ingest           Index MSR Event Agent content into the connection
+  npm run dev              Start dev server with Swagger UI at /docs
 
 Environment:
   CONNECTION_ID:   ${process.env.CONNECTION_ID ?? "(not set)"}

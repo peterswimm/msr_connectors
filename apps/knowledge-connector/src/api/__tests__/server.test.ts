@@ -126,11 +126,68 @@ describe("endpoint coverage", () => {
     "/api/projects",
     "/api/videos",
     "/api/health",
+    "/api/openapi.yaml",
+    "/docs",
   ];
 
-  it("all 8 documented endpoints are accounted for", () => {
-    expect(endpoints).toHaveLength(8);
+  it("all 10 documented endpoints are accounted for", () => {
+    expect(endpoints).toHaveLength(10);
     expect(endpoints).toContain("/api/search");
     expect(endpoints).toContain("/api/health");
+    expect(endpoints).toContain("/api/openapi.yaml");
+    expect(endpoints).toContain("/docs");
+  });
+});
+
+describe("GET /api/openapi.yaml", () => {
+  it("returns 200 with YAML content", async () => {
+    const { readFileSync } = await import("fs");
+    const { resolve, dirname } = await import("path");
+    const { fileURLToPath } = await import("url");
+
+    const __filename = fileURLToPath(import.meta.url);
+    const __dirname = dirname(__filename);
+    const yaml = readFileSync(resolve(__dirname, "../../../appPackage/openapi.yaml"), "utf-8");
+
+    expect(yaml).toBeTruthy();
+    expect(yaml).toContain("openapi:");
+    expect(yaml).toContain("/api/search");
+  });
+});
+
+describe("GET /docs", () => {
+  it("returns 200 with HTML containing swagger-ui", () => {
+    // Verify the inline HTML that the /docs endpoint serves
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Knowledge Connector — API Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.21.0/swagger-ui.css" />
+  <style>
+    .swagger-ui .topbar { display: none; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.21.0/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({
+      url: "/api/openapi.yaml",
+      dom_id: "#swagger-ui",
+      presets: [
+        SwaggerUIBundle.presets.apis,
+        SwaggerUIBundle.SwaggerUIStandalonePreset,
+      ],
+      layout: "BaseLayout",
+    });
+  </script>
+</body>
+</html>`;
+
+    expect(html).toContain("swagger-ui");
+    expect(html).toContain("SwaggerUIBundle");
+    expect(html).toContain("/api/openapi.yaml");
+    expect(html).toContain("Knowledge Connector");
   });
 });

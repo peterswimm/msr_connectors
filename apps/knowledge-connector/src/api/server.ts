@@ -13,9 +13,18 @@
  *   GET /api/projects        — Browse research projects
  *   GET /api/videos          — Browse event videos
  *   GET /api/health          — Health check
+ *   GET /api/openapi.yaml    — OpenAPI specification (YAML)
+ *   GET /docs                — Swagger UI explorer
  */
 import express from "express";
+import { readFileSync } from "fs";
+import { resolve, dirname } from "path";
+import { fileURLToPath } from "url";
 import { AgentApiClient } from "@msr-connectors/agent-api-client";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const openapiYaml = readFileSync(resolve(__dirname, "../../appPackage/openapi.yaml"), "utf-8");
 
 const app = express();
 const port = parseInt(process.env.PORT ?? "8080", 10);
@@ -170,6 +179,45 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+/* ── OpenAPI spec ─────────────────────────────────────────── */
+
+app.get("/api/openapi.yaml", (_req, res) => {
+  res.setHeader("Content-Type", "text/yaml");
+  res.send(openapiYaml);
+});
+
+/* ── Swagger UI ──────────────────────────────────────────── */
+
+app.get("/docs", (_req, res) => {
+  res.setHeader("Content-Type", "text/html");
+  res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Knowledge Connector — API Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.21.0/swagger-ui.css" />
+  <style>
+    .swagger-ui .topbar { display: none; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.21.0/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({
+      url: "/api/openapi.yaml",
+      dom_id: "#swagger-ui",
+      presets: [
+        SwaggerUIBundle.presets.apis,
+        SwaggerUIBundle.SwaggerUIStandalonePreset,
+      ],
+      layout: "BaseLayout",
+    });
+  </script>
+</body>
+</html>`);
+});
+
 /* ── Start ────────────────────────────────────────────────── */
 
 app.listen(port, () => {
@@ -184,4 +232,6 @@ app.listen(port, () => {
   console.log(`    GET /api/projects`);
   console.log(`    GET /api/videos`);
   console.log(`    GET /api/health`);
+  console.log(`    GET /api/openapi.yaml`);
+  console.log(`    GET /docs (Swagger UI)`);
 });
