@@ -1,0 +1,144 @@
+# Validate PR — Connector-specific validation beyond standard CI
+# Inspired by Microsoft's copilot-alm-starter validate-pr pattern.
+
+name: Validate PR
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # ── Connector validation ──────────────────────────────────────────────
+  validate-connectors:
+    name: Validate Connectors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run validate
+        name: Validate connector configuration
+
+  # ── Schema change detection ───────────────────────────────────────────
+  check-schema-changes:
+    name: Check Schema Changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect schema file changes
+        id: schema-diff
+        run: |
+          SCHEMA_CHANGES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- \
+            '**/schema/**' \
+            '**/schema*.ts' \
+            '**/schema*.json' \
+            '**/create-connection*' \
+          ) || true
+
+          if [ -n "$SCHEMA_CHANGES" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "files<<EOF" >> "$GITHUB_OUTPUT"
+            echo "$SCHEMA_CHANGES" >> "$GITHUB_OUTPUT"
+            echo "EOF" >> "$GITHUB_OUTPUT"
+            echo "::warning::Schema files changed — a new Graph connection may be required."
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No schema changes detected."
+          fi
+
+      - name: Comment on PR if schema changed
+        if: steps.schema-diff.outputs.changed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = [
+              '⚠️ **Schema Changes Detected**',
+              '',
+              'The following schema-related files were modified:',
+              '```',
+              `${{ steps.schema-diff.outputs.files }}`,
+              '```',
+              '',
+              '> **Note:** Changes to the Graph connector schema typically require',
+              '> deleting the existing connection and creating a new one. Schema',
+              '> updates are **not** applied in-place. See the',
+              '> [deployment guide](../docs/deployment.md#updating-the-schema) for details.',
+            ].join('\n');
+
+            // Avoid duplicate comments
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c =>
+              c.body.includes('⚠️ **Schema Changes Detected**')
+            );
+            if (!existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+  # ── Manifest validation ──────────────────────────────────────────────
+  check-manifests:
+    name: Validate Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate JSON manifests
+        run: |
+          echo "Validating appPackage manifests..."
+          ERRORS=0
+
+          for f in $(find . -path '*/appPackage/*.json' -type f); do
+            echo "  Checking $f ..."
+            if ! python3 -m json.tool "$f" > /dev/null 2>&1; then
+              echo "::error file=$f::Invalid JSON in $f"
+              ERRORS=$((ERRORS + 1))
+            fi
+          done
+
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "::error::$ERRORS manifest file(s) have invalid JSON."
+            exit 1
+          fi
+
+          echo "✅ All JSON manifests are valid."
+
+      - name: Validate YAML manifests
+        run: |
+          echo "Validating appPackage YAML files..."
+          ERRORS=0
+
+          for f in $(find . -path '*/appPackage/*.yaml' -o -path '*/appPackage/*.yml' -type f); do
+            echo "  Checking $f ..."
+            if ! python3 -c "import yaml, sys; yaml.safe_load(open(sys.argv[1]))" "$f" 2>/dev/null; then
+              echo "::error file=$f::Invalid YAML in $f"
+              ERRORS=$((ERRORS + 1))
+            fi
+          done
+
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "::error::$ERRORS manifest file(s) have invalid YAML."
+            exit 1
+          fi
+
+          echo "✅ All YAML manifests are valid."

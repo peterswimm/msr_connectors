@@ -14,6 +14,8 @@
     "test:watch": "vitest",
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",
+    "validate": "tsx scripts/validate-connectors.ts",
+    "validate:ci": "tsx scripts/validate-connectors.ts --ci",
     "clean": "npm run clean --workspaces --if-present && rimraf node_modules"
   },
   "devDependencies": {

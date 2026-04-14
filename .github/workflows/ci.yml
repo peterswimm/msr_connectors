@@ -23,6 +23,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
+      - run: npm run validate
+        name: Validate connectors
 
   security:
     runs-on: ubuntu-latest

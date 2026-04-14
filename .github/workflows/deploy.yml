@@ -1,0 +1,224 @@
+# Deploy Connectors — ALM-style environment-gated deployment workflow
+# Inspired by Microsoft's copilot-alm-starter toolkit patterns.
+#
+# Required GitHub Environment secrets/variables (per environment: dev, staging, production):
+#   Secrets:
+#     AZURE_CLIENT_ID          — App registration client ID (federated identity)
+#     AZURE_TENANT_ID          — Azure AD tenant ID
+#     AZURE_SUBSCRIPTION_ID    — Azure subscription ID
+#   Variables:
+#     CONNECTION_ID             — Graph external connection ID (e.g., msrApiEventContent)
+#     CONNECTION_NAME           — Human-readable connection name
+#     CONNECTION_DESCRIPTION    — Connection description
+#     DATA_API_URL              — MSR Event Agent API base URL
+#     KNOWLEDGE_CONNECTOR_APP_NAME — Azure Web App name for the knowledge connector
+#     INGESTION_CONCURRENCY     — (optional) Simultaneous Graph API requests, default 4
+
+name: Deploy Connectors
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options:
+          - dev
+          - staging
+          - production
+      action:
+        description: 'Deployment action'
+        required: true
+        type: choice
+        options:
+          - deploy-all
+          - schema-only
+          - ingest-only
+          - knowledge-connector-only
+          - validate-only
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  # ── Validate ──────────────────────────────────────────────────────────
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+        name: Type check
+
+      - run: npm run test
+        name: Run tests
+
+      - run: npm run validate
+        name: Validate connectors
+
+  # ── Deploy Schema ─────────────────────────────────────────────────────
+  deploy-schema:
+    name: Deploy Schema
+    needs: validate
+    if: >-
+      inputs.action == 'deploy-all' ||
+      inputs.action == 'schema-only'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create / update Graph connection & schema
+        run: npm run schema:create -w apps/search-connector
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          CONNECTION_ID: ${{ vars.CONNECTION_ID }}
+          CONNECTION_NAME: ${{ vars.CONNECTION_NAME }}
+          CONNECTION_DESCRIPTION: ${{ vars.CONNECTION_DESCRIPTION }}
+          DATA_API_URL: ${{ vars.DATA_API_URL }}
+
+  # ── Ingest Content ────────────────────────────────────────────────────
+  ingest:
+    name: Ingest Content
+    needs: deploy-schema
+    if: >-
+      always() &&
+      (inputs.action == 'deploy-all' || inputs.action == 'ingest-only') &&
+      (needs.deploy-schema.result == 'success' || needs.deploy-schema.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Run content ingestion
+        run: npm run ingest -w apps/search-connector
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          CONNECTION_ID: ${{ vars.CONNECTION_ID }}
+          CONNECTION_NAME: ${{ vars.CONNECTION_NAME }}
+          CONNECTION_DESCRIPTION: ${{ vars.CONNECTION_DESCRIPTION }}
+          DATA_API_URL: ${{ vars.DATA_API_URL }}
+          INGESTION_CONCURRENCY: ${{ vars.INGESTION_CONCURRENCY || '4' }}
+
+  # ── Deploy Knowledge Connector ────────────────────────────────────────
+  deploy-knowledge:
+    name: Deploy Knowledge Connector
+    needs: validate
+    if: >-
+      inputs.action == 'deploy-all' ||
+      inputs.action == 'knowledge-connector-only'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build knowledge connector
+        run: npm run build -w apps/knowledge-connector
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.KNOWLEDGE_CONNECTOR_APP_NAME }}
+          package: apps/knowledge-connector
+
+  # ── Post-Deploy Validation ────────────────────────────────────────────
+  post-deploy-validate:
+    name: Post-Deploy Validation
+    needs: [deploy-schema, ingest, deploy-knowledge]
+    if: always() && inputs.action != 'validate-only'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Check deployment results
+        run: |
+          echo "=== Deployment Summary ==="
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Action:      ${{ inputs.action }}"
+          echo ""
+          echo "deploy-schema:     ${{ needs.deploy-schema.result }}"
+          echo "ingest:            ${{ needs.ingest.result }}"
+          echo "deploy-knowledge:  ${{ needs.deploy-knowledge.result }}"
+          echo ""
+
+          # Fail if any required job failed
+          FAILED=0
+          if [[ "${{ needs.deploy-schema.result }}" == "failure" ]]; then FAILED=1; fi
+          if [[ "${{ needs.ingest.result }}" == "failure" ]]; then FAILED=1; fi
+          if [[ "${{ needs.deploy-knowledge.result }}" == "failure" ]]; then FAILED=1; fi
+          if [[ "$FAILED" -eq 1 ]]; then
+            echo "::error::One or more deployment jobs failed."
+            exit 1
+          fi
+
+      - name: Smoke-test knowledge connector health endpoint
+        if: >-
+          needs.deploy-knowledge.result == 'success'
+        run: |
+          HEALTH_URL="https://${{ vars.KNOWLEDGE_CONNECTOR_APP_NAME }}.azurewebsites.net/health"
+          echo "Checking $HEALTH_URL ..."
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$HEALTH_URL" || echo "000")
+          echo "HTTP status: $STATUS"
+          if [[ "$STATUS" -lt 200 || "$STATUS" -ge 400 ]]; then
+            echo "::warning::Health check returned $STATUS — verify the deployment manually."
+          else
+            echo "✅ Knowledge connector is healthy."
+          fi
