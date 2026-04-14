@@ -1,0 +1,23 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.3/schema.json",
+  "version": "v1.3",
+  "name": "MSR Event Agent Assistant",
+  "description": "An AI assistant that helps discover MSR events, sessions, speakers, publications, projects, and videos from the MSR Event Agent API.",
+  "instructions": "You are an MSR Event Agent assistant. Help users find events, sessions, speakers, publications, projects, videos, and research tools from Microsoft Research. Be informative and concise. Always cite sources when referencing specific content. Keep responses under 300 words.",
+  "capabilities": [
+    {
+      "name": "GraphConnectors",
+      "connections": [
+        {
+          "connection_id": "msrApiEventContent"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "msrApiKnowledge",
+      "file": "api-plugin.json"
+    }
+  ]
+}

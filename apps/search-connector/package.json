@@ -1,0 +1,26 @@
+{
+  "name": "@msr-connectors/search-connector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Microsoft Graph external connector for MSR Event Agent content",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "ingest": "tsx src/ingestion/run-ingestion.ts",
+    "schema:create": "tsx src/schema/create-connection.ts",
+    "schema:delete": "tsx src/schema/delete-connection.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@msr-connectors/graph-connector-core": "*",
+    "@msr-connectors/agent-api-client": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0"
+  }
+}

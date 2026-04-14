@@ -1,0 +1,22 @@
+{
+  "name": "@msr-connectors/agent-api-client",
+  "version": "0.1.0",
+  "description": "Typed client for the MSR Event Agent API",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0",
+    "rimraf": "^6.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT"
+}

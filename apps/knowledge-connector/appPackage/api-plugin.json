@@ -1,0 +1,158 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.2/schema.json",
+  "schema_version": "v2.2",
+  "name_for_human": "MSR Event Agent",
+  "description_for_human": "Access MSR events, sessions, people, publications, projects, and videos.",
+  "description_for_model": "Use this plugin to search and retrieve content from the MSR Event Agent API. Covers events, sessions, talks, speakers/people, publications, projects, videos, and research tools. Call search_events for broad event queries, get_people for speaker or researcher lookup, get_publications for papers, get_sessions for talk-level detail, and get_projects for research project info.",
+  "logo_url": "https://www.microsoft.com/research/favicon.ico",
+  "contact_email": "msrhelp@microsoft.com",
+  "legal_info_url": "https://www.microsoft.com/servicesagreement",
+  "privacy_url": "https://privacy.microsoft.com/privacystatement",
+  "functions": [
+    {
+      "name": "search_events",
+      "description": "Search across all MSR Event Agent content — events, sessions, people, publications, projects, videos. Returns the most relevant results for a given query.",
+      "parameters": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The search query (e.g., 'machine learning', 'quantum computing sessions')"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["event", "session", "person", "publication", "project", "video", "all"],
+            "description": "Filter by content type. Default: all"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results to return. Default: 10"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_events",
+      "description": "Browse MSR events. Optionally filter by keyword.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Optional keyword filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results. Default: 10"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_sessions",
+      "description": "Browse or search MSR event sessions and talks.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Optional keyword filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results. Default: 10"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_people",
+      "description": "Find MSR speakers, researchers, or people by name or topic.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Name or topic to search"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results. Default: 10"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_publications",
+      "description": "Browse MSR publications. Optionally filter by topic, author, or year.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Keyword or topic filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results. Default: 10"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_projects",
+      "description": "Browse MSR research projects.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Optional keyword filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results. Default: 10"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_videos",
+      "description": "Browse MSR event videos and recordings.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Optional keyword filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results. Default: 10"
+          }
+        }
+      }
+    }
+  ],
+  "runtimes": [
+    {
+      "type": "OpenApi",
+      "auth": {
+        "type": "OAuthPluginVault"
+      },
+      "spec": {
+        "url": "openapi.yaml"
+      },
+      "run_for_functions": [
+        "search_events",
+        "get_events",
+        "get_sessions",
+        "get_people",
+        "get_publications",
+        "get_projects",
+        "get_videos"
+      ]
+    }
+  ]
+}

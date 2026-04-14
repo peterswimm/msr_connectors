@@ -1,0 +1,367 @@
+openapi: 3.0.3
+info:
+  title: MSR Event Agent API — Copilot Knowledge Plugin
+  description: API providing MSR event content for Copilot grounding — events, sessions, people, publications, projects, and videos.
+  version: 0.1.0
+
+servers:
+  - url: https://msr-data-service-api-dev.azurewebsites.net
+    description: MSR Event Agent API — Dev instance
+  - url: https://{hostname}:{port}
+    description: Local knowledge connector server
+    variables:
+      hostname:
+        default: localhost
+      port:
+        default: "8080"
+
+paths:
+  /api/search:
+    get:
+      operationId: search_events
+      summary: Search across all MSR Event Agent content
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Search query
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [event, session, person, publication, project, video, all]
+            default: all
+          description: Filter by content type
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchResult"
+                  total:
+                    type: integer
+
+  /api/events:
+    get:
+      operationId: get_events
+      summary: Browse MSR events
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Optional keyword filter
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: Event list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Event"
+                  total:
+                    type: integer
+
+  /api/sessions:
+    get:
+      operationId: get_sessions
+      summary: Browse MSR event sessions and talks
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Optional keyword filter
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: Session list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Session"
+                  total:
+                    type: integer
+
+  /api/people:
+    get:
+      operationId: get_people
+      summary: Find MSR speakers and researchers
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Name or topic to search
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: People list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Person"
+                  total:
+                    type: integer
+
+  /api/publications:
+    get:
+      operationId: get_publications
+      summary: Browse MSR publications
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Keyword or topic filter
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: Publication list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Publication"
+                  total:
+                    type: integer
+
+  /api/projects:
+    get:
+      operationId: get_projects
+      summary: Browse MSR research projects
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Optional keyword filter
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: Project list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Project"
+                  total:
+                    type: integer
+
+  /api/videos:
+    get:
+      operationId: get_videos
+      summary: Browse MSR event videos and recordings
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Optional keyword filter
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Maximum results
+      responses:
+        "200":
+          description: Video list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Video"
+                  total:
+                    type: integer
+
+components:
+  schemas:
+    SearchResult:
+      type: object
+      properties:
+        id:
+          type: string
+        contentType:
+          type: string
+          enum: [event, session, person, publication, project, video]
+        title:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+        relevanceScore:
+          type: number
+
+    Event:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        location:
+          type: string
+        url:
+          type: string
+
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        speakers:
+          type: array
+          items:
+            type: string
+        startTime:
+          type: string
+          format: date-time
+        url:
+          type: string
+
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        bio:
+          type: string
+        researchAreas:
+          type: array
+          items:
+            type: string
+        url:
+          type: string
+
+    Publication:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        authors:
+          type: array
+          items:
+            type: string
+        abstract:
+          type: string
+        date:
+          type: string
+          format: date
+        url:
+          type: string
+
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        url:
+          type: string
+
+    Video:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        duration:
+          type: integer
+        url:
+          type: string

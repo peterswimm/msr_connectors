@@ -1,0 +1,8 @@
+# Default owners for the MSR Connectors repo
+* @microsoft/msr-connectors-team
+
+# Package-specific owners
+/packages/graph-connector-core/ @microsoft/msr-connectors-team
+/packages/agent-api-client/ @microsoft/msr-connectors-team
+/apps/search-connector/ @microsoft/msr-connectors-team
+/apps/knowledge-connector/ @microsoft/msr-connectors-team
